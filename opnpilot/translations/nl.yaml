@@ -25,3 +25,6 @@ configuration:
   mcp_enabled:
     name: AI-koppeling (MCP)
     description: Een MCP-endpoint op poort 8098 voor AI-assistenten (bereikbaar via een tunnel).
+  install_theme:
+    name: Thema installeren
+    description: Installeer het OPNpilot-thema voor heel Home Assistant (zet de themamap in configuration.yaml, met reservekopie; daarna Home Assistant één keer herstarten).

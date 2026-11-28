@@ -1,100 +1,212 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="nl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OPNpilot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-  :root { --bg:#111418; --card:#1a1f26; --line:#2a313b; --txt:#e6e9ee; --mut:#8b95a3; --ok:#3ecf8e; --bad:#ef5b5b; --acc:#d9773b; }
-  @media (prefers-color-scheme: light) { :root { --bg:#f4f5f7; --card:#fff; --line:#e3e6ea; --txt:#1b1f24; --mut:#667085; } }
-  * { box-sizing: border-box; }
-  body { margin:0; font:14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--txt); }
-  header { display:flex; align-items:center; gap:10px; padding:16px 20px; border-bottom:1px solid var(--line); }
-  header h1 { font-size:18px; margin:0; } header .v { color:var(--mut); font-size:12px; }
-  main { padding:20px; max-width:1200px; margin:auto; display:grid; gap:16px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
-  .k { color:var(--mut); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
-  .val { font-size:22px; font-weight:600; margin-top:4px; }
-  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; background:var(--mut); }
-  .on { background:var(--ok); } .off { background:var(--bad); }
-  table { width:100%; border-collapse:collapse; }
-  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
-  th { color:var(--mut); font-weight:500; font-size:12px; cursor:pointer; user-select:none; }
-  td.wrap { white-space:normal; }
-  .toolbar { display:flex; gap:8px; align-items:center; margin-bottom:10px; flex-wrap:wrap; }
-  input, select { background:var(--bg); color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:7px 10px; font:inherit; }
-  .tag { font-size:11px; padding:1px 7px; border-radius:20px; border:1px solid var(--line); color:var(--mut); }
-  .err { border-color:var(--bad); color:var(--bad); }
-  code { background:var(--bg); padding:2px 6px; border-radius:6px; word-break:break-all; }
-  .scroll { overflow-x:auto; }
+:root{--bg:#0B0D10;--card:#12161B;--el:#181D24;--hi:#1E242D;--line:#232A33;--line2:#2B333E;--txt:#E8ECF1;--mut:#8A94A3;--mut2:#A9B2BF;--on:#5EE6A8;--off:#F2B263;--acc:#7C9CFF;--accTxt:#0B0D10;--warnLine:#3A2E1F}
+@media (prefers-color-scheme: light){:root{--bg:#F4F5F7;--card:#FFFFFF;--el:#F4F5F7;--hi:#E9ECF1;--line:#E3E6EA;--line2:#D5DAE0;--txt:#14181D;--mut:#5B6573;--mut2:#3B4350;--on:#1F9D63;--off:#C97A1A;--acc:#4C6FFF;--accTxt:#fff;--warnLine:#F0D9BC}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.wrap{max-width:1360px;margin:0 auto;padding:24px clamp(14px,3vw,40px) 48px;display:flex;flex-direction:column;gap:20px}
+.bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.logo{width:36px;height:36px;border-radius:10px;background:var(--acc);display:flex;align-items:center;justify-content:center}
+.tabs{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px}
+.tabs a{padding:8px 14px;border-radius:8px;color:var(--mut2);text-decoration:none}
+.tabs a.sel{background:var(--hi);color:var(--txt);font-weight:600}
+.pill{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px}
+h2{margin:0;font-size:15px;font-weight:600}
+.mut{color:var(--mut)}.small{font-size:12px}
+.btn{height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line2);background:transparent;color:var(--txt);font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn.pri{background:var(--acc);color:var(--accTxt);border-color:var(--acc)}
+.btn:disabled{opacity:.5;cursor:default}
+.grid{display:grid;gap:20px}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.span2{grid-column:span 2}
+@media (max-width:900px){.g3{grid-template-columns:minmax(0,1fr)}.span2{grid-column:auto}}
+.g4{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.big{font-size:44px;font-weight:700;letter-spacing:-.03em;line-height:1.1}
+.mid{font-size:32px;font-weight:700;letter-spacing:-.02em}
+.unit{font-size:16px;color:var(--mut);font-weight:500}
+.meter{height:6px;border-radius:3px;background:var(--hi);margin-top:10px}.meter>div{height:6px;border-radius:3px}
+.att{border-color:var(--warnLine)}
+.attgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px}
+.item{background:var(--el);border-radius:12px;padding:14px 16px;display:flex;align-items:center;gap:12px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line2);background:var(--card);color:var(--mut2);font:inherit;font-weight:600;cursor:pointer}
+.chip.sel{background:var(--txt);color:var(--bg);border-color:var(--txt)}
+table{width:100%;border-collapse:collapse;min-width:720px}
+th{color:var(--mut);font-weight:500;font-size:12px;text-align:left;padding:12px 8px;cursor:pointer;user-select:none}
+td{padding:11px 8px;border-top:1px solid var(--hi);white-space:nowrap}
+tr.r{cursor:pointer}tr.r:hover{background:var(--el)}tr.r.sel{background:var(--hi);box-shadow:inset 3px 0 0 var(--acc)}
+.tag{font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid var(--line2);color:var(--mut)}
+.tag.fix{background:rgba(124,156,255,.14);border-color:transparent;color:var(--acc)}
+.split{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+.search{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line2);background:var(--card);min-width:260px}
+.search input{flex:1;background:transparent;border:0;outline:none;color:var(--txt);font:inherit}
+dl{margin:0;display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px 12px;font-size:13px}dt{color:var(--mut)}dd{margin:0;word-break:break-all}
+.ev{display:grid;grid-template-columns:60px 14px minmax(0,1fr) auto;gap:10px 14px;align-items:center}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px;z-index:10}
+.modal .card{max-width:440px;width:100%}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.err{border-color:#EF6B6B;color:#EF6B6B}
 </style>
 </head>
 <body>
-<header><h1>OPNpilot</h1><span class="v" id="ver"></span><span style="flex:1"></span><span class="v" id="upd"></span></header>
-<main>
-  <div id="error" class="card err" hidden></div>
-  <div class="grid" id="tiles"></div>
-  <div class="card">
-    <div class="toolbar">
-      <strong style="margin-right:auto">Devices</strong>
-      <input id="q" placeholder="Search IP, MAC, name..." size="24">
-      <select id="f"><option value="">All</option><option value="on">Online</option><option value="off">Offline</option><option value="static">Reserved</option></select>
+<div class="wrap">
+  <div class="bar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accTxt)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 8v8l9 5 9-5V8z"/><path d="M12 12 3 8M12 12l9-4M12 12v9"/></svg></div>
+      <div><div style="font-weight:700;font-size:18px">OPNpilot</div><div class="mono small mut" id="host">—</div></div>
     </div>
-    <div class="scroll"><table><thead><tr>
-      <th data-k="online">Status</th><th data-k="ip">IP</th><th data-k="hostname">Name</th>
-      <th data-k="description">Description</th><th data-k="mac">MAC</th><th data-k="manufacturer">Maker</th><th data-k="type">Type</th>
-    </tr></thead><tbody id="devs"></tbody></table></div>
+    <nav class="tabs" aria-label="Secties"><a href="#overzicht" id="t-overzicht">Overzicht</a><a href="#apparaten" id="t-apparaten">Apparaten</a></nav>
+    <div style="flex:1"></div>
+    <div class="pill" id="inet"></div>
+    <span class="small mut" id="upd"></span>
+    <button class="btn" id="refresh" aria-label="Vernieuwen">Vernieuwen</button>
   </div>
-  <div class="card" id="mcp"></div>
-</main>
+  <div class="card err" id="error" hidden></div>
+  <div id="view"></div>
+</div>
+<div class="modal" id="modal" hidden><div class="card" role="dialog" aria-modal="true" aria-labelledby="mt">
+  <h2 id="mt"></h2><p class="mut" id="mb"></p>
+  <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="mc">Annuleren</button><button class="btn pri" id="mo">Doorgaan</button></div>
+</div></div>
 <script>
-const $ = s => document.querySelector(s);
-let state = {}, sortKey = 'ip', sortDir = 1;
-const ipNum = ip => (ip||'').split('.').reduce((a,p)=>a*256+(+p||0),0);
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const nl=(n,d=1)=>n==null?'–':Number(n).toLocaleString('nl-NL',{maximumFractionDigits:d});
+const ipNum=ip=>(ip||'').split('.').reduce((a,p)=>a*256+(+p||0),0);
+const time=t=>new Date(t*1000).toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'});
+let S={},I={},filter='all',q='',sel=null,sortKey='ip',sortDir=1;
 
-function tile(k, v, dot) {
-  return `<div class="card"><div class="k">${k}</div><div class="val">${dot!==undefined?`<span class="dot ${dot?'on':'off'}"></span>`:''}${esc(v ?? '–')}</div></div>`;
+function confirmBox(title,body,okText){return new Promise(res=>{$('#mt').textContent=title;$('#mb').textContent=body;$('#mo').textContent=okText;$('#modal').hidden=false;
+ const done=v=>{$('#modal').hidden=true;res(v)};$('#mo').onclick=()=>done(true);$('#mc').onclick=()=>done(false);});}
+async function post(path,body){const r=await fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})});return r.json();}
+
+function attention(){
+  const s=S.system||{},items=[];
+  if(s.update_available)items.push({t:'Update klaar',d:`${s.updates_pending||''} pakket(ten)${s.major_upgrade?' · grote upgrade '+esc(s.major_upgrade):''}`,b:'Bijwerken',pri:true,act:'update'});
+  if(s.needs_reboot)items.push({t:'Herstart nodig',d:'Internet is ongeveer 2 minuten weg',b:'Nu herstarten',act:'reboot'});
+  for(const d of (S.devices||[]).filter(d=>d.type==='static'&&!d.online))
+    items.push({t:'Vast adres offline',d:`${esc(d.description||d.hostname||d.mac)} · <span class="mono">${esc(d.ip)}</span>`,b:'Bekijken',act:'dev:'+d.mac});
+  return items;
 }
-function render() {
-  const s = state.system || {}, w = state.wan || {}, devs = state.devices || [];
-  $('#error').hidden = !!state.ok; $('#error').textContent = state.error || '';
-  $('#upd').textContent = state.updated ? 'Updated ' + new Date(state.updated*1000).toLocaleTimeString() : '';
-  const gws = (state.gateways||[]);
-  $('#tiles').innerHTML =
-    tile('Internet', gws.some(g=>g.online) ? 'Online' : (gws.length?'Offline':'–'), gws.length ? gws.some(g=>g.online) : undefined) +
-    tile('Download', w.download_mbps!=null ? w.download_mbps+' Mbit/s' : '–') +
-    tile('Upload', w.upload_mbps!=null ? w.upload_mbps+' Mbit/s' : '–') +
-    tile('Devices online', devs.filter(d=>d.online).length + ' / ' + devs.length) +
-    tile('Memory', s.memory_used_pct!=null ? s.memory_used_pct+'%' : '–') +
-    tile('Uptime', s.uptime) +
-    tile('Updates', s.update_available ? (s.updates_pending||'') + ' pending' : 'Up to date', !s.update_available) +
-    tile('Version', (s.version||'').replace('OPNsense ',''));
-  const q = $('#q').value.toLowerCase(), f = $('#f').value;
-  let rows = devs.filter(d => (!q || ['ip','mac','hostname','description','manufacturer'].some(k => String(d[k]||'').toLowerCase().includes(q)))
-    && (!f || (f==='on'&&d.online) || (f==='off'&&!d.online) || (f==='static'&&d.type==='static')));
-  rows.sort((a,b) => sortDir * (sortKey==='ip' ? ipNum(a.ip)-ipNum(b.ip) : String(a[sortKey]??'').localeCompare(String(b[sortKey]??''))));
-  $('#devs').innerHTML = rows.map(d => `<tr><td><span class="dot ${d.online?'on':'off'}"></span>${d.online?'online':'offline'}</td>
-    <td>${esc(d.ip)}</td><td>${esc(d.hostname)}</td><td class="wrap">${esc(d.description)}</td><td>${esc(d.mac)}</td>
-    <td class="wrap">${esc(d.manufacturer)}</td><td><span class="tag">${esc(d.type==='static'?'reserved':d.type)}</span></td></tr>`).join('');
+async function act(a){
+  if(a==='update'){if(await confirmBox('OPNsense bijwerken?','OPNsense installeert de updates. Bij een herstart is het internet even weg.','Bijwerken')){await post('api/core/firmware/update');alert2('Update gestart in OPNsense.');}}
+  else if(a==='reboot'){if(await confirmBox('OPNsense herstarten?','Het internet en de wifi-verbinding naar buiten zijn ongeveer 2 minuten weg.','Herstarten')){await post('api/core/system/reboot');alert2('OPNsense herstart nu.');}}
+  else if(a.startsWith('dev:')){sel=a.slice(4);location.hash='apparaten';}
 }
-async function load() {
-  try { state = await (await fetch('state')).json(); } catch (e) { state = {ok:false, error:String(e)}; }
-  render();
+function alert2(t){S.error=null;$('#error').hidden=false;$('#error').className='card';$('#error').textContent=t;setTimeout(()=>{$('#error').hidden=true;$('#error').className='card err'},6000);}
+
+function spark(){
+  const h=S.wan_history||[];if(h.length<2)return '<div class="mut small" style="height:160px;display:flex;align-items:center">De grafiek vult zich vanzelf; na een paar minuten zie je hier het verkeer.</div>';
+  const t0=h[0][0],t1=h[h.length-1][0]||t0+1,max=Math.max(10,...h.map(x=>Math.max(x[1],x[2])))*1.1;
+  const X=t=>((t-t0)/(t1-t0||1))*800,Y=v=>156-(v/max)*148;
+  const line=i=>h.map((p,k)=>(k?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[i]).toFixed(1)).join(' ');
+  const d=line(1);
+  return `<svg viewBox="0 0 800 160" width="100%" height="160" preserveAspectRatio="none" role="img" aria-label="Verkeer afgelopen uur">
+   <path d="M0 40H800M0 80H800M0 120H800" stroke="var(--hi)"/>
+   <path d="${d} L${X(t1)} 160 L0 160Z" fill="var(--acc)" fill-opacity=".12"/><path d="${d}" fill="none" stroke="var(--acc)" stroke-width="2" vector-effect="non-scaling-stroke"/>
+   <path d="${line(2)}" fill="none" stroke="var(--off)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+   <div class="mono small mut" style="display:flex;justify-content:space-between"><span>${time(t0)}</span><span>nu</span></div>
+   <div class="small mut">Schaal tot ${nl(max,0)} Mbit/s</div>`;
 }
-async function info() {
-  const i = await (await fetch('info')).json();
-  $('#ver').textContent = 'v' + i.version;
-  $('#mcp').innerHTML = `<div class="k">AI connector (MCP)</div>` + (i.mcp_enabled
-    ? `<p>Point a tunnel (e.g. the Cloudflared add-on) at <code>http://&lt;this add-on's hostname&gt;:${i.mcp_port}</code> and add
-       <code>https://&lt;your-tunnel-host&gt;${esc(i.mcp_path)}</code> as a custom connector in your AI assistant.
-       Keep this URL secret: it is the key. Writes: <strong>${i.allow_writes?'allowed':'disabled'}</strong>.</p>`
-    : '<p>Disabled in the configuration.</p>');
+
+function overview(){
+  const s=S.system||{},w=S.wan||{},devs=S.devices||[],on=devs.filter(d=>d.online).length,att=attention();
+  const gws=(S.gateways||[]).map(g=>`<div class="item"><span class="dot" style="width:10px;height:10px;background:${g.online?'var(--on)':'var(--off)'}"></span>
+    <div style="flex:1;min-width:0"><div style="font-weight:600">${esc(g.name)}</div><div class="mono small mut" style="overflow:hidden;text-overflow:ellipsis">${esc(g.address)}</div></div>
+    <div style="text-align:right"><div style="font-weight:600">${g.delay&&g.delay!=='~'?esc(g.delay):esc(g.status)}</div><div class="small mut">${g.loss&&g.loss!=='~'?esc(g.loss)+' verlies':'geen meting'}</div></div></div>`).join('');
+  const ev=(S.events||[]).slice(0,6).map(e=>`<span class="mono small mut">${time(e.time)}</span><span class="dot" style="background:${e.online?'var(--on)':'var(--off)'}"></span>
+    <div><strong>${esc(e.name)}</strong> ${e.online?'is online gekomen':'is offline gegaan'}</div><span class="mono small mut">${esc(e.ip)}</span>`).join('');
+  const mem=s.memory_used_pct;
+  return `
+  ${att.length?`<section class="card att" aria-label="Aandacht nodig"><div style="display:flex;align-items:center;gap:8px;font-weight:600;color:var(--off)">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+    ${att.length===1?'1 ding vraagt':att.length+' dingen vragen'} aandacht</div><div class="attgrid">
+    ${att.map(a=>`<div class="item"><div style="flex:1;min-width:0"><div style="font-weight:600">${a.t}</div><div class="small mut">${a.d}</div></div><button class="btn ${a.pri?'pri':''}" data-act="${esc(a.act)}">${a.b}</button></div>`).join('')}
+  </div></section>`:''}
+  <div class="grid g3">
+    <section class="card span2" style="min-width:0;display:flex;flex-direction:column;gap:14px" aria-label="Internet">
+      <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><h2>Internet</h2><span class="small mut">${esc(w.interface||'')} · afgelopen uur</span></div>
+      <div style="display:flex;gap:40px;flex-wrap:wrap">
+        <div><div class="small mut">Download</div><div class="big">${nl(w.download_mbps)} <span class="unit">Mbit/s</span></div></div>
+        <div><div class="small mut">Upload</div><div class="big">${nl(w.upload_mbps,2)} <span class="unit">Mbit/s</span></div></div>
+        <div><div class="small mut">Piek dit uur</div><div class="big">${nl(w.peak_hour_mbps,0)} <span class="unit">Mbit/s</span></div></div>
+      </div>${spark()}
+    </section>
+    <section class="card" style="display:flex;flex-direction:column;gap:12px" aria-label="Verbindingen"><h2>Verbindingen</h2>${gws||'<div class="mut">Geen gateways gevonden</div>'}</section>
+  </div>
+  <div class="grid g4">
+    <div class="card"><div class="mut">Apparaten online</div><div class="mid">${on} <span class="unit">/ ${devs.length}</span></div><div class="meter"><div style="width:${devs.length?on/devs.length*100:0}%;background:var(--on)"></div></div></div>
+    <div class="card"><div class="mut">Geheugen</div><div class="mid">${nl(mem,0)}<span class="unit">%</span></div><div class="meter"><div style="width:${mem||0}%;background:var(--acc)"></div></div></div>
+    <div class="card"><div class="mut">Belasting (1 min)</div><div class="mid">${nl(s.load_1m,2)}</div><div class="small mut" style="margin-top:8px">${s.updates_pending?s.updates_pending+' update(s) klaar':'Up-to-date'}</div></div>
+    <div class="card"><div class="mut">Draait al</div><div class="mid" style="font-size:24px">${esc(s.uptime||'–')}</div><div class="small mut" style="margin-top:8px">${esc(s.version||'')}</div></div>
+  </div>
+  <section class="card" style="display:flex;flex-direction:column;gap:12px" aria-label="Recent">
+    <div style="display:flex;align-items:center"><h2>Recent</h2><div style="flex:1"></div><a href="#apparaten" style="font-weight:600">Alle apparaten →</a></div>
+    ${ev?`<div class="ev">${ev}</div>`:'<div class="mut">Nog niets veranderd sinds OPNpilot is gestart.</div>'}
+  </section>`;
 }
-document.querySelectorAll('th').forEach(th => th.onclick = () => { const k = th.dataset.k; sortDir = (sortKey===k) ? -sortDir : 1; sortKey = k; render(); });
-$('#q').oninput = render; $('#f').onchange = render;
-info(); load(); setInterval(load, 15000);
+
+function devices(){
+  const devs=S.devices||[],c={all:devs.length,on:devs.filter(d=>d.online).length,off:devs.filter(d=>!d.online).length,fixed:devs.filter(d=>d.type==='static').length};
+  let rows=devs.filter(d=>(filter==='all'||(filter==='on'&&d.online)||(filter==='off'&&!d.online)||(filter==='fixed'&&d.type==='static'))
+    &&(!q||['ip','mac','hostname','description','manufacturer'].some(k=>String(d[k]||'').toLowerCase().includes(q))));
+  rows.sort((a,b)=>sortDir*(sortKey==='ip'?ipNum(a.ip)-ipNum(b.ip):sortKey==='online'?(b.online-a.online):String(a[sortKey]??'').localeCompare(String(b[sortKey]??''))));
+  const d=devs.find(x=>x.mac===sel)||rows[0];
+  const chip=(k,l)=>`<button class="chip ${filter===k?'sel':''}" data-f="${k}">${l} <span style="opacity:.7">${c[k]}</span></button>`;
+  return `
+  <div class="bar"><h1 style="margin:0;font-size:26px;letter-spacing:-.02em">Apparaten</h1><span class="mut">${c.on} online · ${c.off} offline · ${c.fixed} met vast adres</span><div style="flex:1"></div>
+   <label class="search"><span class="sr">Zoeken</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--mut)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" placeholder="Zoek naam, IP of MAC…" value="${esc(q)}"></label></div>
+  <div class="chips" role="group" aria-label="Filter">${chip('all','Alles')}${chip('on','Online')}${chip('off','Offline')}${chip('fixed','Vast adres')}</div>
+  <div class="split">
+   <section class="card" style="flex:999 1 640px;min-width:0;padding:0;overflow:hidden" aria-label="Apparatenlijst"><div style="overflow-x:auto"><table><thead><tr>
+    <th data-k="online" style="padding-left:16px">Status</th><th data-k="description">Naam</th><th data-k="ip">IP-adres</th><th data-k="mac">MAC</th><th data-k="manufacturer">Merk</th><th data-k="type" style="padding-right:16px">Adres</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr class="r ${d&&r.mac===d.mac?'sel':''}" data-mac="${esc(r.mac)}"><td style="padding-left:16px"><span style="display:inline-flex;align-items:center;gap:8px;color:${r.online?'var(--on)':'var(--off)'};font-weight:500"><span class="dot" style="background:currentColor"></span>${r.online?'Online':'Offline'}</span></td>
+     <td><div style="font-weight:600">${esc(r.description||r.hostname||'Onbekend')}</div><div class="small mut">${esc(r.description?r.hostname:'')}</div></td>
+     <td class="mono" style="font-size:13px">${esc(r.ip)}</td><td class="mono small" style="color:var(--mut2)">${esc(r.mac)}</td><td style="color:var(--mut2);white-space:normal">${esc(r.manufacturer)}</td>
+     <td style="padding-right:16px"><span class="tag ${r.type==='static'?'fix':''}">${r.type==='static'?'Vast':r.type==='no-lease'?'Geen lease':'Automatisch'}</span></td></tr>`).join('')||'<tr><td colspan="6" class="mut" style="padding:20px 16px">Geen apparaten gevonden.</td></tr>'}
+   </tbody></table></div></section>
+   ${d?`<aside class="card" style="flex:1 1 320px;max-width:420px;display:flex;flex-direction:column;gap:16px" aria-label="Details">
+    <div><div style="font-weight:700;font-size:17px">${esc(d.description||d.hostname||'Onbekend apparaat')}</div><div class="small" style="color:${d.online?'var(--on)':'var(--off)'};font-weight:500">${d.online?'Online':'Offline'}</div></div>
+    <dl><dt>IP-adres</dt><dd class="mono">${esc(d.ip)}</dd><dt>MAC</dt><dd class="mono">${esc(d.mac)}</dd><dt>Hostnaam</dt><dd>${esc(d.hostname||'–')}</dd><dt>Merk</dt><dd>${esc(d.manufacturer||'–')}</dd>
+     <dt>Adres</dt><dd>${d.type==='static'?'Vast (gereserveerd)':'Automatisch (DHCP)'}</dd><dt>Netwerk</dt><dd>${esc(d.interface||'–')}</dd></dl>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+     <a class="btn pri" style="display:flex;align-items:center;justify-content:center;text-decoration:none" target="_blank" rel="noopener" href="${esc(I.opnsense_url||'')}/ui/dhcpv4/leases">${d.type==='static'?'Vast adres beheren':'Vast adres geven'}</a>
+     <a class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none" target="_blank" rel="noopener" href="${esc(I.opnsense_url||'')}/ui/diagnostics/arp">Open in OPNsense</a>
+    </div></aside>`:''}
+  </div>`;
+}
+
+function render(){
+  const view=(location.hash||'#overzicht').slice(1);
+  $('#t-overzicht').className=view==='apparaten'?'':'sel';$('#t-apparaten').className=view==='apparaten'?'sel':'';
+  const gws=S.gateways||[],up=gws.some(g=>g.online);
+  $('#inet').style.cssText=`background:${up?'rgba(94,230,168,.10)':'rgba(242,178,99,.12)'};border:1px solid ${up?'rgba(94,230,168,.35)':'rgba(242,178,99,.4)'};color:${up?'var(--on)':'var(--off)'}`;
+  $('#inet').innerHTML=`<span class="dot" style="background:currentColor"></span>${gws.length?(up?'Internet online':'Internet offline'):'Verbinden…'}`;
+  $('#host').textContent=[S.system?.hostname,(S.system?.version||'').replace('OPNsense ','')].filter(Boolean).join(' · ')||'—';
+  $('#upd').textContent=S.updated?'Bijgewerkt '+time(S.updated):'';
+  const e=$('#error');if(!S.ok&&S.error){e.hidden=false;e.className='card err';e.textContent=S.error}else if(e.className.includes('err'))e.hidden=true;
+  const focus=document.activeElement&&document.activeElement.id==='q',pos=focus?document.activeElement.selectionStart:0;
+  $('#view').innerHTML=`<div style="display:flex;flex-direction:column;gap:20px">${view==='apparaten'?devices():overview()}</div>`;
+  if(focus){const i=$('#q');i.focus();i.setSelectionRange(pos,pos);}
+}
+$('#view').addEventListener('click',ev=>{const t=ev.target.closest('[data-act],[data-f],tr.r,th[data-k]');if(!t)return;
+  if(t.dataset.act)act(t.dataset.act);else if(t.dataset.f){filter=t.dataset.f;render()}else if(t.dataset.mac){sel=t.dataset.mac;render()}
+  else if(t.dataset.k){sortDir=sortKey===t.dataset.k?-sortDir:1;sortKey=t.dataset.k;render()}});
+$('#view').addEventListener('input',ev=>{if(ev.target.id==='q'){q=ev.target.value.toLowerCase();render()}});
+addEventListener('hashchange',render);
+async function load(){try{S=await (await fetch('state')).json()}catch(e){S={ok:false,error:'OPNpilot is niet bereikbaar: '+e}}render()}
+$('#refresh').onclick=load;
+(async()=>{try{I=await (await fetch('info')).json()}catch(e){}load();setInterval(load,15000)})();
 </script>
 </body>
 </html>

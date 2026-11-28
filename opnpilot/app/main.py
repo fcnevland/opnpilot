@@ -17,8 +17,9 @@ from aiohttp import web
 from mcp_server import MCPServer
 from mqtt_bridge import MQTTBridge
 from opnsense import OPNsense, OPNsenseError
+import theme
 
-VERSION = "0.1.1"
+VERSION = "0.2.0"
 DATA = Path("/data")
 STATIC = Path(__file__).parent / "static"
 # Supervisor ingress and other apps on the internal Home Assistant network.
@@ -44,7 +45,9 @@ def load_options() -> dict:
 
 
 OPT = load_options()
-STATE: dict = {"ok": False, "error": "Starting...", "updated": None}
+STATE: dict = {"ok": False, "error": "Starting...", "updated": None, "wan_history": [], "events": []}
+THEME_RESULT: dict = {}
+_last_online: dict[str, bool] = {}
 _prev_traffic: dict | None = None
 
 
@@ -92,6 +95,24 @@ async def poll_once(api: OPNsense) -> None:
     elif key:
         wan = {"interface": ifs[key].get("name") or key}
     _prev_traffic = traffic
+    now = time.time()
+    if "download_mbps" in wan:
+        hist = STATE["wan_history"]
+        hist.append([round(now), wan["download_mbps"], wan["upload_mbps"]])
+        cutoff = now - 3600
+        while hist and hist[0][0] < cutoff:
+            hist.pop(0)
+        wan["peak_hour_mbps"] = max(h[1] for h in hist)
+    for d in devices:
+        if not d.get("mac"):
+            continue
+        prev = _last_online.get(d["mac"])
+        if prev is not None and prev != bool(d.get("online")):
+            STATE["events"].insert(0, {"time": round(now), "online": bool(d.get("online")),
+                                       "name": d.get("description") or d.get("hostname") or d["mac"],
+                                       "ip": d.get("ip")})
+        _last_online[d["mac"]] = bool(d.get("online"))
+    del STATE["events"][30:]
     STATE.update({
         "ok": True, "error": None, "updated": time.time(),
         "system": system, "gateways": gateways, "devices": devices, "wan": wan,
@@ -226,6 +247,8 @@ def build_ingress_app(api: OPNsense, mcp: MCPServer, token: str) -> web.Applicat
             "mcp_port": 8098,
             "allow_writes": bool(OPT.get("allow_writes", True)),
             "configured": bool(OPT.get("api_key") and OPT.get("api_secret")),
+            "opnsense_url": OPT.get("opnsense_url"),
+            "theme": THEME_RESULT,
         })
 
     async def passthrough(request: web.Request):
@@ -272,6 +295,8 @@ async def main() -> None:
     api = OPNsense(url, key, secret, bool(OPT.get("verify_ssl", False)))
     token = mcp_token()
     mcp = build_mcp(api)
+    if OPT.get("install_theme", False):
+        THEME_RESULT.update(theme.install(VERSION))
 
     runners = []
     r = web.AppRunner(build_ingress_app(api, mcp, token), access_log=None)

@@ -1,5 +1,5 @@
 name: OPNpilot
-version: "0.1.1"
+version: "0.2.0"
 slug: opnpilot
 description: OPNsense in Home Assistant - sensors, a router panel and an AI (MCP) connector.
 url: https://github.com/fcnevland/opnpilot
@@ -16,6 +16,8 @@ panel_title: OPNpilot
 hassio_api: true
 services:
   - mqtt:want
+map:
+  - homeassistant_config:rw
 watchdog: "http://[HOST]:[PORT:8099]/health"
 options:
   opnsense_url: "https://192.168.1.1"
@@ -27,6 +29,7 @@ options:
   mqtt_enabled: true
   allow_writes: true
   mcp_enabled: true
+  install_theme: false
 schema:
   opnsense_url: url
   api_key: password
@@ -37,3 +40,4 @@ schema:
   mqtt_enabled: bool
   allow_writes: bool
   mcp_enabled: bool
+  install_theme: bool

@@ -25,3 +25,6 @@ configuration:
   mcp_enabled:
     name: AI connector (MCP)
     description: Serve an MCP endpoint on port 8098 for AI assistants (reach it through a tunnel).
+  install_theme:
+    name: Install theme
+    description: Install the OPNpilot theme for all of Home Assistant (adds the themes folder to configuration.yaml, with a backup; restart Home Assistant once).
