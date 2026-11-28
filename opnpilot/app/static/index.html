@@ -189,9 +189,15 @@ function devices(){
     <div><div style="font-weight:700;font-size:17px">${esc(d.description||d.hostname||'Onbekend apparaat')}</div><div class="small" style="color:${d.online?'var(--on)':'var(--off)'};font-weight:500">${d.online?'Online':'Offline'}</div></div>
     <dl><dt>IP-adres</dt><dd class="mono">${esc(d.ip)}</dd><dt>MAC</dt><dd class="mono">${esc(d.mac)}</dd><dt>Hostnaam</dt><dd>${esc(d.hostname||'–')}</dd><dt>Merk</dt><dd>${esc(d.manufacturer||'–')}</dd>
      <dt>Adres</dt><dd>${d.type==='static'?'Vast (gereserveerd)':'Automatisch (DHCP)'}</dd><dt>Netwerk</dt><dd>${esc(d.interface||'–')}</dd></dl>
-    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
-     <a class="btn pri" style="display:flex;align-items:center;justify-content:center;text-decoration:none" target="_blank" rel="noopener" href="${esc(I.opnsense_url||'')}/ui/dhcpv4/leases">${d.type==='static'?'Vast adres beheren':'Vast adres geven'}</a>
-     <a class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none" target="_blank" rel="noopener" href="${esc(I.opnsense_url||'')}/ui/diagnostics/arp">Open in OPNsense</a>
+    ${d.reservation?`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+      <button class="btn" data-unres="${esc(d.reservation)}" data-name="${esc(d.description||d.hostname||d.ip)}">Vast adres verwijderen</button>
+      <a class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none" target="_blank" rel="noopener" href="${esc(I.opnsense_url||'')}/ui/dnsmasq/settings#hosts">Open in OPNsense</a></div>`
+    :`<form id="resform" style="display:flex;flex-direction:column;gap:8px;background:var(--el);border-radius:12px;padding:12px">
+      <div style="font-weight:600">Vast adres geven</div>
+      <label class="small mut">IP-adres<input name="ip" value="${esc(d.ip)}" class="mono" style="display:block;width:100%;margin-top:4px;height:40px;border-radius:10px;border:1px solid var(--line2);background:var(--card);color:var(--txt);padding:0 10px;font:inherit"></label>
+      <label class="small mut">Naam<input name="name" value="${esc((d.hostname||'apparaat').toLowerCase().replace(/[^a-z0-9-]+/g,'-').replace(/^-|-$/g,''))}" style="display:block;width:100%;margin-top:4px;height:40px;border-radius:10px;border:1px solid var(--line2);background:var(--card);color:var(--txt);padding:0 10px;font:inherit"></label>
+      <input type="hidden" name="mac" value="${esc(d.mac)}">
+      <button class="btn pri" type="submit">Vastzetten</button></form>`}
     </div></aside>`:''}
   </div>`;
 }
@@ -247,11 +253,13 @@ function render(){
   $('#host').textContent=[S.system?.hostname,(S.system?.version||'').replace('OPNsense ','')].filter(Boolean).join(' · ')||'—';
   $('#upd').textContent=S.updated?'Bijgewerkt '+time(S.updated):'';
   const e=$('#error');if(!S.ok&&S.error){e.hidden=false;e.className='card err';e.textContent=S.error}else if(e.className.includes('err'))e.hidden=true;
+  if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#resform'))return;
   const focus=document.activeElement&&document.activeElement.id==='q',pos=focus?document.activeElement.selectionStart:0;
   $('#view').innerHTML=`<div style="display:flex;flex-direction:column;gap:20px">${view==='apparaten'?devices():view==='firewall'?firewall():view==='diensten'?services():overview()}</div>`;
   if(focus){const i=$('#q');i.focus();i.setSelectionRange(pos,pos);}
 }
 $('#view').addEventListener('click',ev=>{const t=ev.target.closest('[data-act],[data-f],tr.r,th[data-k],[data-rule],[data-alias],[data-svc],[data-auto],[data-reload]');if(!t)return;
+  if(t.dataset.unres){unreserve(t.dataset.unres,t.dataset.name);return}
   if(t.dataset.rule){toggleRule(t.dataset.rule,t.dataset.on==='1');return}
   if(t.dataset.alias){toggleAlias(t.dataset.alias,t.dataset.on==='1');return}
   if(t.dataset.svc){svc(t.dataset.svc,t.dataset.id);return}
@@ -259,6 +267,13 @@ $('#view').addEventListener('click',ev=>{const t=ev.target.closest('[data-act],[
   if(t.dataset.reload){if(t.dataset.reload==='fw'){FW=null}else{SV=null}render();return}
   if(t.dataset.act)act(t.dataset.act);else if(t.dataset.f){filter=t.dataset.f;render()}else if(t.dataset.mac){sel=t.dataset.mac;render()}
   else if(t.dataset.k){sortDir=sortKey===t.dataset.k?-sortDir:1;sortKey=t.dataset.k;render()}});
+$('#view').addEventListener('submit',async ev=>{if(ev.target.id!=='resform')return;ev.preventDefault();const f=new FormData(ev.target);
+  const body={mac:f.get('mac'),ip:String(f.get('ip')).trim(),name:String(f.get('name')).trim()};
+  if(!/^\d+\.\d+\.\d+\.\d+$/.test(body.ip)||!body.name){alert2('Vul een geldig IP-adres en een naam in.');return}
+  if(!await confirmBox('Vast adres geven?',`${body.name} krijgt voortaan altijd ${body.ip}.`,'Vastzetten'))return;
+  const r=await post('reservation',body);if(r.error)alert2('Mislukt: '+r.error);else{alert2('Vast adres opgeslagen.');load()}});
+async function unreserve(uuid,name){if(!await confirmBox('Vast adres verwijderen?',`${name} krijgt daarna weer een automatisch adres.`,'Verwijderen'))return;
+  const r=await post('reservation/'+uuid+'/delete');if(r.error)alert2('Mislukt: '+r.error);else{alert2('Vast adres verwijderd.');load()}}
 $('#view').addEventListener('input',ev=>{if(ev.target.id==='q'){q=ev.target.value.toLowerCase();render()}});
 addEventListener('hashchange',render);
 async function load(){try{S=await (await fetch('state')).json()}catch(e){S={ok:false,error:'OPNpilot is niet bereikbaar: '+e}}render()}

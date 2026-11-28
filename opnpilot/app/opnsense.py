@@ -88,40 +88,67 @@ class OPNsense:
             log.debug("ignored: %s", err)
             return default
 
-    async def leases(self) -> list[dict]:
-        """DHCPv4 leases from ISC DHCP and/or Kea, normalised."""
-        out: list[dict] = []
-        isc = await self._safe(self.get("/api/dhcpv4/leases/search_lease", {"rowCount": -1}))
-        if not isinstance(isc, dict) or not isc.get("rows"):
-            isc = await self._safe(self.get("/api/dhcpv4/leases/searchLease", {"rowCount": -1}))
-        for r in (isc or {}).get("rows", []) if isinstance(isc, dict) else []:
-            out.append({
-                "ip": r.get("address"),
-                "mac": (r.get("mac") or "").lower(),
-                "hostname": r.get("hostname") or "",
-                "description": r.get("descr") or "",
-                "type": r.get("type") or "",
-                "lease_state": r.get("state") or "",
-                "online": (r.get("status") == "online") if r.get("status") else None,
-                "manufacturer": r.get("man") or "",
-                "interface": r.get("if_descr") or r.get("if") or "",
-                "source": "isc",
-            })
-        kea = await self._safe(self.get("/api/kea/leases4/search", {"rowCount": -1}))
-        for r in (kea or {}).get("rows", []) if isinstance(kea, dict) else []:
-            out.append({
-                "ip": r.get("address"),
-                "mac": (r.get("hwaddr") or "").lower(),
-                "hostname": r.get("hostname") or "",
-                "description": r.get("descr") or "",
-                "type": "dynamic",
-                "lease_state": r.get("state") or "",
-                "online": None,
-                "manufacturer": r.get("man") or "",
-                "interface": r.get("if_descr") or "",
-                "source": "kea",
-            })
+    async def reservations(self) -> list[dict]:
+        """Fixed addresses (Dnsmasq hosts with a MAC)."""
+        res = await self._safe(self.get("/api/dnsmasq/settings/search_host", {"rowCount": -1}), {})
+        out = []
+        for r in (res or {}).get("rows", []) if isinstance(res, dict) else []:
+            mac = (r.get("hwaddr") or "").lower().split(",")[0].strip()
+            ip = (r.get("ip") or "").split(",")[0].strip()
+            if not ip:
+                continue
+            out.append({"uuid": r.get("uuid"), "mac": mac, "ip": ip, "hostname": r.get("host") or "",
+                        "description": r.get("descr") or ""})
         return out
+
+    async def leases(self) -> list[dict]:
+        """DHCPv4 leases from Dnsmasq, with ISC DHCP / Kea as fallback, normalised."""
+        out: list[dict] = []
+        dm = await self._safe(self.get("/api/dnsmasq/leases/search", {"rowCount": -1}))
+        for r in (dm or {}).get("rows", []) if isinstance(dm, dict) else []:
+            if ":" in str(r.get("address", "")):
+                continue  # IPv6 leases are not shown in the device list
+            out.append({
+                "ip": r.get("address"), "mac": (r.get("hwaddr") or "").lower(),
+                "hostname": r.get("hostname") if r.get("hostname") not in (None, "*") else "",
+                "description": "", "type": "static" if r.get("lease_type") == "static" else "dynamic",
+                "lease_state": "active", "online": None, "manufacturer": r.get("mac_info") or "",
+                "interface": r.get("if_descr") or "", "source": "dnsmasq",
+            })
+        if not out:
+            isc = await self._safe(self.get("/api/dhcpv4/leases/search_lease", {"rowCount": -1}))
+            for r in (isc or {}).get("rows", []) if isinstance(isc, dict) else []:
+                out.append({
+                    "ip": r.get("address"), "mac": (r.get("mac") or "").lower(),
+                    "hostname": r.get("hostname") or "", "description": r.get("descr") or "",
+                    "type": r.get("type") or "", "lease_state": r.get("state") or "",
+                    "online": (r.get("status") == "online") if r.get("status") else None,
+                    "manufacturer": r.get("man") or "", "interface": r.get("if_descr") or r.get("if") or "",
+                    "source": "isc",
+                })
+        if not out:
+            kea = await self._safe(self.get("/api/kea/leases4/search", {"rowCount": -1}))
+            for r in (kea or {}).get("rows", []) if isinstance(kea, dict) else []:
+                out.append({
+                    "ip": r.get("address"), "mac": (r.get("hwaddr") or "").lower(),
+                    "hostname": r.get("hostname") or "", "description": r.get("descr") or "",
+                    "type": "dynamic", "lease_state": r.get("state") or "", "online": None,
+                    "manufacturer": r.get("man") or "", "interface": r.get("if_descr") or "", "source": "kea",
+                })
+        return out
+
+    async def add_reservation(self, mac: str, ip: str, name: str, description: str = "") -> dict:
+        res = await self.post("/api/dnsmasq/settings/add_host",
+                              {"host": {"host": name, "ip": ip, "hwaddr": mac.lower(), "descr": description}})
+        if not isinstance(res, dict) or res.get("result") != "saved":
+            raise OPNsenseError(f"OPNsense did not save the reservation: {res}")
+        await self.post("/api/dnsmasq/service/reconfigure")
+        return res
+
+    async def remove_reservation(self, uuid: str) -> dict:
+        res = await self.post(f"/api/dnsmasq/settings/del_host/{uuid}")
+        await self.post("/api/dnsmasq/service/reconfigure")
+        return res
 
     async def arp(self) -> list[dict]:
         res = await self._safe(self.get("/api/diagnostics/interface/search_arp", {"rowCount": -1}))
@@ -141,8 +168,9 @@ class OPNsense:
 
     async def devices(self) -> list[dict]:
         """Leases merged with the ARP table: one entry per device, with online flag."""
-        leases, arp = await asyncio.gather(self.leases(), self.arp())
+        leases, arp, resv = await asyncio.gather(self.leases(), self.arp(), self.reservations())
         arp_by_mac = {a["mac"]: a for a in arp if a["mac"] and not a["expired"]}
+        resv_by_mac = {r["mac"]: r for r in resv if r["mac"]}
         seen: set[str] = set()
         out = []
         for l in leases:
@@ -150,8 +178,23 @@ class OPNsense:
             online = l["online"] if l["online"] is not None else bool(a)
             if a and not online:
                 online = True
-            out.append({**l, "online": online, "in_arp": bool(a)})
+            r = resv_by_mac.get(l["mac"])
+            extra = {}
+            if r:
+                extra = {"type": "static", "reservation": r["uuid"],
+                         "description": l.get("description") or r["description"],
+                         "hostname": l.get("hostname") or r["hostname"]}
+            out.append({**l, **extra, "online": online, "in_arp": bool(a)})
             seen.add(l["mac"])
+        for r in resv:
+            if r["mac"] in seen:
+                continue
+            a = arp_by_mac.get(r["mac"])
+            out.append({"ip": r["ip"], "mac": r["mac"], "hostname": r["hostname"], "description": r["description"],
+                        "type": "static", "reservation": r["uuid"], "lease_state": "", "online": bool(a),
+                        "in_arp": bool(a), "manufacturer": a["manufacturer"] if a else "",
+                        "interface": a["interface"] if a else "", "source": "reservation"})
+            seen.add(r["mac"])
         for a in arp_by_mac.values():
             if a["mac"] in seen:
                 continue

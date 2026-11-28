@@ -15,3 +15,8 @@
 ## 0.3.0
 - New Firewall page: your own rules and aliases, switch them on/off (applied directly, with confirmation).
 - New Services page: status of all OPNsense services, start/stop/restart with confirmation.
+
+## 0.4.0
+- Dnsmasq support (the default DHCP server since OPNsense 25.7): leases and fixed addresses.
+- Give a device a fixed address or remove it, from the device page and through the AI connector (reserve_address / remove_reservation).
+- ISC DHCP and Kea remain supported as a fallback for reading leases.

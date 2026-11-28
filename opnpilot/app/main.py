@@ -19,7 +19,7 @@ from mqtt_bridge import MQTTBridge
 from opnsense import OPNsense, OPNsenseError
 import theme
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 DATA = Path("/data")
 STATIC = Path(__file__).parent / "static"
 # Supervisor ingress and other apps on the internal Home Assistant network.
@@ -195,6 +195,28 @@ def build_mcp(api: OPNsense) -> MCPServer:
         return [{k: d.get(k) for k in ("ip", "mac", "hostname", "description", "type", "online",
                                         "manufacturer")} for d in devs]
 
+    @srv.tool("reserve_address", "Give a device a fixed IPv4 address (Dnsmasq reservation) and apply it.",
+              {"type": "object", "properties": {
+                  "mac": {"type": "string"}, "ip": {"type": "string"},
+                  "name": {"type": "string", "description": "hostname, letters/digits/-"},
+                  "description": {"type": "string"}}, "required": ["mac", "ip", "name"]}, read_only=False)
+    async def reserve_address(mac: str, ip: str, name: str, description: str = ""):
+        if not OPT.get("allow_writes", True):
+            raise OPNsenseError("Writes are disabled in the OPNpilot settings (allow_writes).")
+        return await api.add_reservation(mac, ip, name, description)
+
+    @srv.tool("remove_reservation", "Remove a fixed address. Pass the MAC or IP of the reserved device.",
+              {"type": "object", "properties": {"device": {"type": "string"}}, "required": ["device"]},
+              read_only=False)
+    async def remove_reservation(device: str):
+        if not OPT.get("allow_writes", True):
+            raise OPNsenseError("Writes are disabled in the OPNpilot settings (allow_writes).")
+        d = device.lower().strip()
+        hits = [r for r in await api.reservations() if d in (r["mac"], r["ip"])]
+        if len(hits) != 1:
+            raise OPNsenseError(f"Expected exactly one reservation for '{device}', found {len(hits)}.")
+        return await api.remove_reservation(hits[0]["uuid"])
+
     @srv.tool("api_get", "GET any OPNsense API endpoint, e.g. '/api/core/service/search' or "
               "'/api/firewall/filter/search_rule'. Returns the JSON as-is.",
               {"type": "object", "properties": {
@@ -271,6 +293,29 @@ def build_ingress_app(api: OPNsense, mcp: MCPServer, token: str) -> web.Applicat
         except OPNsenseError as err:
             return web.json_response({"error": str(err)}, status=502)
 
+    async def reservation_add(request: web.Request):
+        if not OPT.get("allow_writes", True):
+            return web.json_response({"error": "writes disabled"}, status=403)
+        b = await request.json()
+        try:
+            res = await api.add_reservation(b["mac"], b["ip"], b["name"], b.get("description", ""))
+            await poll_once(api)
+            return web.json_response(res)
+        except (OPNsenseError, KeyError) as err:
+            return web.json_response({"error": str(err)}, status=400)
+
+    async def reservation_del(request: web.Request):
+        if not OPT.get("allow_writes", True):
+            return web.json_response({"error": "writes disabled"}, status=403)
+        try:
+            res = await api.remove_reservation(request.match_info["uuid"])
+            await poll_once(api)
+            return web.json_response(res)
+        except OPNsenseError as err:
+            return web.json_response({"error": str(err)}, status=400)
+
+    app.router.add_post("/reservation", reservation_add)
+    app.router.add_post("/reservation/{uuid}/delete", reservation_del)
     app.router.add_get("/", index)
     app.router.add_get("/health", health)
     app.router.add_get("/state", state)
