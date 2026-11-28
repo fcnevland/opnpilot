@@ -9,6 +9,8 @@ import secrets
 import time
 from pathlib import Path
 
+import ipaddress
+
 import aiohttp
 from aiohttp import web
 
@@ -16,10 +18,19 @@ from mcp_server import MCPServer
 from mqtt_bridge import MQTTBridge
 from opnsense import OPNsense, OPNsenseError
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 DATA = Path("/data")
 STATIC = Path(__file__).parent / "static"
-INGRESS_IP = "172.30.32.2"
+# Supervisor ingress and other apps on the internal Home Assistant network.
+INTERNAL_NET = ipaddress.ip_network("172.30.32.0/23")
+
+
+def internal(remote: str | None) -> bool:
+    try:
+        ip = ipaddress.ip_address(remote or "")
+    except ValueError:
+        return False
+    return ip.is_loopback or ip in INTERNAL_NET
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("opnpilot")
@@ -192,7 +203,7 @@ def build_mcp(api: OPNsense) -> MCPServer:
 def build_ingress_app(api: OPNsense, mcp: MCPServer, token: str) -> web.Application:
     @web.middleware
     async def only_ingress(request: web.Request, handler):
-        if request.path != "/health" and request.remote not in (INGRESS_IP, "127.0.0.1"):
+        if request.path != "/health" and not internal(request.remote):
             return web.Response(status=403, text="Only reachable through Home Assistant")
         return await handler(request)
 

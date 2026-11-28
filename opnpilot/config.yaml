@@ -1,5 +1,5 @@
 name: OPNpilot
-version: "0.1.0"
+version: "0.1.1"
 slug: opnpilot
 description: OPNsense in Home Assistant - sensors, a router panel and an AI (MCP) connector.
 url: https://github.com/fcnevland/opnpilot
