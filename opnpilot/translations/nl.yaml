@@ -1,0 +1,27 @@
+configuration:
+  opnsense_url:
+    name: OPNsense-adres
+    description: Adres van je OPNsense, bijvoorbeeld https://192.168.1.1
+  api_key:
+    name: API-sleutel
+    description: Sleutel van een OPNsense API-gebruiker (Systeem > Toegang > Gebruikers > API-sleutels).
+  api_secret:
+    name: API-geheim
+    description: Het geheim dat bij de API-sleutel hoort.
+  verify_ssl:
+    name: Certificaat controleren
+    description: Laat uit bij het standaard eigen certificaat van OPNsense.
+  scan_interval:
+    name: Verversen (seconden)
+  wan_interface:
+    name: WAN-interface
+    description: Interface voor de internetsnelheid. Leeg = automatisch (PPPoE, anders WAN).
+  mqtt_enabled:
+    name: Sensoren via MQTT
+    description: Maak sensoren in Home Assistant via MQTT discovery.
+  allow_writes:
+    name: Wijzigingen toestaan
+    description: Sta wijzigingen in OPNsense toe via de API en de AI-koppeling.
+  mcp_enabled:
+    name: AI-koppeling (MCP)
+    description: Een MCP-endpoint op poort 8098 voor AI-assistenten (bereikbaar via een tunnel).

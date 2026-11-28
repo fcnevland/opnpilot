@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OPNpilot</title>
+<style>
+  :root { --bg:#111418; --card:#1a1f26; --line:#2a313b; --txt:#e6e9ee; --mut:#8b95a3; --ok:#3ecf8e; --bad:#ef5b5b; --acc:#d9773b; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f4f5f7; --card:#fff; --line:#e3e6ea; --txt:#1b1f24; --mut:#667085; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--txt); }
+  header { display:flex; align-items:center; gap:10px; padding:16px 20px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:18px; margin:0; } header .v { color:var(--mut); font-size:12px; }
+  main { padding:20px; max-width:1200px; margin:auto; display:grid; gap:16px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .k { color:var(--mut); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .val { font-size:22px; font-weight:600; margin-top:4px; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; background:var(--mut); }
+  .on { background:var(--ok); } .off { background:var(--bad); }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--mut); font-weight:500; font-size:12px; cursor:pointer; user-select:none; }
+  td.wrap { white-space:normal; }
+  .toolbar { display:flex; gap:8px; align-items:center; margin-bottom:10px; flex-wrap:wrap; }
+  input, select { background:var(--bg); color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:7px 10px; font:inherit; }
+  .tag { font-size:11px; padding:1px 7px; border-radius:20px; border:1px solid var(--line); color:var(--mut); }
+  .err { border-color:var(--bad); color:var(--bad); }
+  code { background:var(--bg); padding:2px 6px; border-radius:6px; word-break:break-all; }
+  .scroll { overflow-x:auto; }
+</style>
+</head>
+<body>
+<header><h1>OPNpilot</h1><span class="v" id="ver"></span><span style="flex:1"></span><span class="v" id="upd"></span></header>
+<main>
+  <div id="error" class="card err" hidden></div>
+  <div class="grid" id="tiles"></div>
+  <div class="card">
+    <div class="toolbar">
+      <strong style="margin-right:auto">Devices</strong>
+      <input id="q" placeholder="Search IP, MAC, name..." size="24">
+      <select id="f"><option value="">All</option><option value="on">Online</option><option value="off">Offline</option><option value="static">Reserved</option></select>
+    </div>
+    <div class="scroll"><table><thead><tr>
+      <th data-k="online">Status</th><th data-k="ip">IP</th><th data-k="hostname">Name</th>
+      <th data-k="description">Description</th><th data-k="mac">MAC</th><th data-k="manufacturer">Maker</th><th data-k="type">Type</th>
+    </tr></thead><tbody id="devs"></tbody></table></div>
+  </div>
+  <div class="card" id="mcp"></div>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+let state = {}, sortKey = 'ip', sortDir = 1;
+const ipNum = ip => (ip||'').split('.').reduce((a,p)=>a*256+(+p||0),0);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function tile(k, v, dot) {
+  return `<div class="card"><div class="k">${k}</div><div class="val">${dot!==undefined?`<span class="dot ${dot?'on':'off'}"></span>`:''}${esc(v ?? '–')}</div></div>`;
+}
+function render() {
+  const s = state.system || {}, w = state.wan || {}, devs = state.devices || [];
+  $('#error').hidden = !!state.ok; $('#error').textContent = state.error || '';
+  $('#upd').textContent = state.updated ? 'Updated ' + new Date(state.updated*1000).toLocaleTimeString() : '';
+  const gws = (state.gateways||[]);
+  $('#tiles').innerHTML =
+    tile('Internet', gws.some(g=>g.online) ? 'Online' : (gws.length?'Offline':'–'), gws.length ? gws.some(g=>g.online) : undefined) +
+    tile('Download', w.download_mbps!=null ? w.download_mbps+' Mbit/s' : '–') +
+    tile('Upload', w.upload_mbps!=null ? w.upload_mbps+' Mbit/s' : '–') +
+    tile('Devices online', devs.filter(d=>d.online).length + ' / ' + devs.length) +
+    tile('Memory', s.memory_used_pct!=null ? s.memory_used_pct+'%' : '–') +
+    tile('Uptime', s.uptime) +
+    tile('Updates', s.update_available ? (s.updates_pending||'') + ' pending' : 'Up to date', !s.update_available) +
+    tile('Version', (s.version||'').replace('OPNsense ',''));
+  const q = $('#q').value.toLowerCase(), f = $('#f').value;
+  let rows = devs.filter(d => (!q || ['ip','mac','hostname','description','manufacturer'].some(k => String(d[k]||'').toLowerCase().includes(q)))
+    && (!f || (f==='on'&&d.online) || (f==='off'&&!d.online) || (f==='static'&&d.type==='static')));
+  rows.sort((a,b) => sortDir * (sortKey==='ip' ? ipNum(a.ip)-ipNum(b.ip) : String(a[sortKey]??'').localeCompare(String(b[sortKey]??''))));
+  $('#devs').innerHTML = rows.map(d => `<tr><td><span class="dot ${d.online?'on':'off'}"></span>${d.online?'online':'offline'}</td>
+    <td>${esc(d.ip)}</td><td>${esc(d.hostname)}</td><td class="wrap">${esc(d.description)}</td><td>${esc(d.mac)}</td>
+    <td class="wrap">${esc(d.manufacturer)}</td><td><span class="tag">${esc(d.type==='static'?'reserved':d.type)}</span></td></tr>`).join('');
+}
+async function load() {
+  try { state = await (await fetch('state')).json(); } catch (e) { state = {ok:false, error:String(e)}; }
+  render();
+}
+async function info() {
+  const i = await (await fetch('info')).json();
+  $('#ver').textContent = 'v' + i.version;
+  $('#mcp').innerHTML = `<div class="k">AI connector (MCP)</div>` + (i.mcp_enabled
+    ? `<p>Point a tunnel (e.g. the Cloudflared add-on) at <code>http://&lt;this add-on's hostname&gt;:${i.mcp_port}</code> and add
+       <code>https://&lt;your-tunnel-host&gt;${esc(i.mcp_path)}</code> as a custom connector in your AI assistant.
+       Keep this URL secret: it is the key. Writes: <strong>${i.allow_writes?'allowed':'disabled'}</strong>.</p>`
+    : '<p>Disabled in the configuration.</p>');
+}
+document.querySelectorAll('th').forEach(th => th.onclick = () => { const k = th.dataset.k; sortDir = (sortKey===k) ? -sortDir : 1; sortKey = k; render(); });
+$('#q').oninput = render; $('#f').onchange = render;
+info(); load(); setInterval(load, 15000);
+</script>
+</body>
+</html>

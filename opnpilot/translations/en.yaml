@@ -1,0 +1,27 @@
+configuration:
+  opnsense_url:
+    name: OPNsense URL
+    description: Address of your OPNsense, e.g. https://192.168.1.1
+  api_key:
+    name: API key
+    description: Key of an OPNsense API user (System > Access > Users > API keys).
+  api_secret:
+    name: API secret
+    description: Secret belonging to the API key.
+  verify_ssl:
+    name: Verify certificate
+    description: Leave off for OPNsense's default self-signed certificate.
+  scan_interval:
+    name: Update interval (seconds)
+  wan_interface:
+    name: WAN interface
+    description: Interface used for the internet speed sensors. Empty = automatic (PPPoE, otherwise WAN).
+  mqtt_enabled:
+    name: Sensors via MQTT
+    description: Create Home Assistant sensors through MQTT discovery.
+  allow_writes:
+    name: Allow changes
+    description: Allow changes to OPNsense through the API and the AI connector.
+  mcp_enabled:
+    name: AI connector (MCP)
+    description: Serve an MCP endpoint on port 8098 for AI assistants (reach it through a tunnel).
