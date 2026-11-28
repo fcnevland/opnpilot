@@ -57,6 +57,12 @@ dl{margin:0;display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px 12px
 .modal .card{max-width:440px;width:100%}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .err{border-color:#EF6B6B;color:#EF6B6B}
+.tg{position:relative;width:44px;height:26px;border-radius:13px;border:0;background:var(--line2);cursor:pointer;flex:none}
+.tg::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
+.tg.on{background:var(--acc)}.tg.on::after{left:21px}.tg:disabled{opacity:.4;cursor:default}
+.lst{display:flex;flex-direction:column}.lst>div{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--hi)}.lst>div:first-child{border-top:0}
+.act{font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px}
+.act.pass{background:rgba(94,230,168,.12);color:var(--on)}.act.block,.act.reject{background:rgba(242,178,99,.14);color:var(--off)}
 </style>
 </head>
 <body>
@@ -66,7 +72,7 @@ dl{margin:0;display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px 12px
       <div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accTxt)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 8v8l9 5 9-5V8z"/><path d="M12 12 3 8M12 12l9-4M12 12v9"/></svg></div>
       <div><div style="font-weight:700;font-size:18px">OPNpilot</div><div class="mono small mut" id="host">—</div></div>
     </div>
-    <nav class="tabs" aria-label="Secties"><a href="#overzicht" id="t-overzicht">Overzicht</a><a href="#apparaten" id="t-apparaten">Apparaten</a></nav>
+    <nav class="tabs" aria-label="Secties"><a href="#overzicht" id="t-overzicht">Overzicht</a><a href="#apparaten" id="t-apparaten">Apparaten</a><a href="#firewall" id="t-firewall">Firewall</a><a href="#diensten" id="t-diensten">Diensten</a></nav>
     <div style="flex:1"></div>
     <div class="pill" id="inet"></div>
     <span class="small mut" id="upd"></span>
@@ -85,7 +91,10 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const nl=(n,d=1)=>n==null?'–':Number(n).toLocaleString('nl-NL',{maximumFractionDigits:d});
 const ipNum=ip=>(ip||'').split('.').reduce((a,p)=>a*256+(+p||0),0);
 const time=t=>new Date(t*1000).toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'});
-let S={},I={},filter='all',q='',sel=null,sortKey='ip',sortDir=1;
+let S={},I={},filter='all',q='',sel=null,sortKey='ip',sortDir=1,FW=null,AL=null,SV=null,showAuto=false,busy='';
+async function getJ(p){const r=await fetch(p);const j=await r.json();if(j&&j.error)throw new Error(j.error);return j}
+async function loadFw(){try{const[r,a]=await Promise.all([getJ('api/firewall/filter/search_rule?rowCount=-1'),getJ('api/firewall/alias/search_item?rowCount=-1')]);FW=r.rows||[];AL=a.rows||[]}catch(e){FW=[];AL=[];alert2('Firewall laden lukte niet: '+e.message)}render()}
+async function loadSv(){try{SV=(await getJ('api/core/service/search?rowCount=-1')).rows||[]}catch(e){SV=[];alert2('Diensten laden lukte niet: '+e.message)}render()}
 
 function confirmBox(title,body,okText){return new Promise(res=>{$('#mt').textContent=title;$('#mb').textContent=body;$('#mo').textContent=okText;$('#modal').hidden=false;
  const done=v=>{$('#modal').hidden=true;res(v)};$('#mo').onclick=()=>done(true);$('#mc').onclick=()=>done(false);});}
@@ -187,9 +196,51 @@ function devices(){
   </div>`;
 }
 
+
+const NICE={dhcpd:'Adressen uitdelen (DHCPv4)',dhcpd6:'Adressen uitdelen (DHCPv6)',unbound:'DNS (namen opzoeken)',ntpd:'Tijd (NTP)',radvd:'IPv6-aankondigingen',cron:'Geplande taken','syslog-ng':'Logboek',hostwatch:'Apparaten volgen',pf:'Firewall',webgui:'Beheerpagina',configd:'Systeemdienst',login:'Gebruikers',routing:'Routering',sysctl:'Systeeminstellingen','qemu-ga':'Proxmox-gastagent'};
+const RISKY=['pf','webgui','routing','unbound','dhcpd','configd'];
+function firewall(){
+  if(!FW){loadFw();return '<div class="card mut">Firewall laden…</div>'}
+  const mine=FW.filter(r=>!(r.is_automatic==='1'||r.is_automatic===1||r.is_automatic===true)&&!/^(Default deny|IPv6 RFC4890|block all targeting|sshlockout|virusprot|allow dhcpv6|allow access to DHCP|Block bogon|Block private|let out anything|anti-lockout)/i.test(r.description||''));
+  const list=showAuto?FW:mine;
+  const row=r=>{const leg=r.legacy==='1'||r.legacy===1||!/^[0-9a-f]{8}-/.test(r.uuid||'');const on=String(r.enabled)==='1';
+    return `<div><span class="act ${esc(r.action)}">${r.action==='pass'?'Toestaan':r.action==='block'?'Blokkeren':esc(r.action)}</span>
+    <div style="flex:1;min-width:0"><div style="font-weight:600">${esc(r.description||'(geen omschrijving)')}</div>
+    <div class="small mut mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r['%interface']||r.interface||'alle')} · ${esc(r.direction==='out'?'uit':'in')} · van ${esc(r.source_net||'alles')} → ${esc(r.destination_net||'alles')}${r.destination_port?':'+esc(r.destination_port):''}</div></div>
+    ${leg?'<span class="small mut">systeem</span>':`<button class="tg ${on?'on':''}" data-rule="${esc(r.uuid)}" data-on="${on?1:0}" aria-label="Regel ${on?'uitzetten':'aanzetten'}" ${busy?'disabled':''}></button>`}</div>`};
+  const al=(AL||[]).filter(a=>!/^(bogons|bogonsv6|virusprot|sshlockout|__)/.test(a.name||'')&&a.type!=='external');
+  return `<div class="bar"><h1 style="margin:0;font-size:26px;letter-spacing:-.02em">Firewall</h1><span class="mut">${mine.length} eigen regels · ${FW.length} in totaal</span><div style="flex:1"></div>
+   <button class="chip ${showAuto?'sel':''}" data-auto="1">${showAuto?'Alleen eigen regels':'Toon ook systeemregels'}</button><button class="btn" data-reload="fw">Vernieuwen</button></div>
+  <div class="split"><section class="card" style="flex:999 1 560px;min-width:0" aria-label="Regels"><h2 style="margin-bottom:6px">Regels</h2>
+   <div class="lst">${list.map(row).join('')||'<div class="mut">Geen eigen regels.</div>'}</div>
+   <p class="small mut" style="margin:12px 0 0">Aan of uit zetten wordt direct toegepast. Systeemregels beheert OPNsense zelf.</p></section>
+  <section class="card" style="flex:1 1 320px;max-width:460px" aria-label="Groepen"><h2 style="margin-bottom:6px">Groepen (aliassen)</h2>
+   <div class="lst">${al.map(a=>{const on=String(a.enabled)==='1';return `<div><div style="flex:1;min-width:0"><div style="font-weight:600">${esc(a.name)}</div><div class="small mut" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.description||'')} ${a.content?'· <span class="mono">'+esc(String(a.content).replace(/\n/g,', '))+'</span>':''}</div></div>
+     <button class="tg ${on?'on':''}" data-alias="${esc(a.uuid)}" data-on="${on?1:0}" aria-label="Groep ${on?'uitzetten':'aanzetten'}" ${busy?'disabled':''}></button></div>`}).join('')||'<div class="mut">Geen eigen groepen.</div>'}</div>
+   <p class="small mut" style="margin:12px 0 0">Zet je een groep uit, dan gelden de regels die hem gebruiken niet meer voor die apparaten.</p></section></div>`;
+}
+function services(){
+  if(!SV){loadSv();return '<div class="card mut">Diensten laden…</div>'}
+  const run=SV.filter(x=>String(x.running)==='1').length;
+  return `<div class="bar"><h1 style="margin:0;font-size:26px;letter-spacing:-.02em">Diensten</h1><span class="mut">${run} van ${SV.length} actief</span><div style="flex:1"></div><button class="btn" data-reload="sv">Vernieuwen</button></div>
+  <section class="card" aria-label="Diensten"><div class="lst">${SV.map(x=>{const on=String(x.running)==='1',lock=String(x.locked)==='1';
+   return `<div><span class="dot" style="width:10px;height:10px;background:${on?'var(--on)':'var(--off)'}"></span>
+   <div style="flex:1;min-width:0"><div style="font-weight:600">${esc(NICE[x.id]||x.description||x.name)}</div><div class="small mut">${esc(x.description||'')} · <span class="mono">${esc(x.name)}</span>${lock?' · altijd aan':''}</div></div>
+   <span class="small" style="color:${on?'var(--on)':'var(--off)'};min-width:64px">${on?'Actief':'Gestopt'}</span>
+   ${on?`<button class="btn" data-svc="restart" data-id="${esc(x.id)}" ${busy?'disabled':''}>Herstarten</button>${lock?'':`<button class="btn" data-svc="stop" data-id="${esc(x.id)}" ${busy?'disabled':''}>Stoppen</button>`}`
+       :`<button class="btn pri" data-svc="start" data-id="${esc(x.id)}" ${busy?'disabled':''}>Starten</button>`}</div>`}).join('')}</div></section>`;
+}
+async function toggleRule(uuid,on){if(!await confirmBox(on?'Regel uitzetten?':'Regel aanzetten?','De firewall past dit direct toe.',on?'Uitzetten':'Aanzetten'))return;
+  busy='fw';render();try{await post(`api/firewall/filter/toggle_rule/${uuid}/${on?0:1}`);await post('api/firewall/filter/apply');alert2('Toegepast.')}catch(e){alert2('Mislukt: '+e)}busy='';FW=null;render()}
+async function toggleAlias(uuid,on){if(!await confirmBox(on?'Groep uitzetten?':'Groep aanzetten?','Regels die deze groep gebruiken veranderen direct mee.',on?'Uitzetten':'Aanzetten'))return;
+  busy='fw';render();try{await post(`api/firewall/alias/toggle_item/${uuid}/${on?0:1}`);await post('api/firewall/alias/reconfigure');alert2('Toegepast.')}catch(e){alert2('Mislukt: '+e)}busy='';FW=null;render()}
+async function svc(action,id){const nm=NICE[id]||id,risk=RISKY.includes(id);
+  if(action!=='start'&&!await confirmBox(`${nm} ${action==='stop'?'stoppen':'herstarten'}?`,risk?'Let op: dit kan het internet of de beheerpagina even onderbreken.':'De dienst is even niet beschikbaar.',action==='stop'?'Stoppen':'Herstarten'))return;
+  busy='sv';render();try{await post(`api/core/service/${action}/${id}`);alert2(`${nm}: ${action==='start'?'gestart':action==='stop'?'gestopt':'herstart'}.`)}catch(e){alert2('Mislukt: '+e)}busy='';setTimeout(loadSv,1500);SV=SV;render()}
+
 function render(){
   const view=(location.hash||'#overzicht').slice(1);
-  $('#t-overzicht').className=view==='apparaten'?'':'sel';$('#t-apparaten').className=view==='apparaten'?'sel':'';
+  for(const v of ['overzicht','apparaten','firewall','diensten'])$('#t-'+v).className=(view===v||(v==='overzicht'&&!['apparaten','firewall','diensten'].includes(view)))?'sel':'';
   const gws=S.gateways||[],up=gws.some(g=>g.online);
   $('#inet').style.cssText=`background:${up?'rgba(94,230,168,.10)':'rgba(242,178,99,.12)'};border:1px solid ${up?'rgba(94,230,168,.35)':'rgba(242,178,99,.4)'};color:${up?'var(--on)':'var(--off)'}`;
   $('#inet').innerHTML=`<span class="dot" style="background:currentColor"></span>${gws.length?(up?'Internet online':'Internet offline'):'Verbinden…'}`;
@@ -197,10 +248,15 @@ function render(){
   $('#upd').textContent=S.updated?'Bijgewerkt '+time(S.updated):'';
   const e=$('#error');if(!S.ok&&S.error){e.hidden=false;e.className='card err';e.textContent=S.error}else if(e.className.includes('err'))e.hidden=true;
   const focus=document.activeElement&&document.activeElement.id==='q',pos=focus?document.activeElement.selectionStart:0;
-  $('#view').innerHTML=`<div style="display:flex;flex-direction:column;gap:20px">${view==='apparaten'?devices():overview()}</div>`;
+  $('#view').innerHTML=`<div style="display:flex;flex-direction:column;gap:20px">${view==='apparaten'?devices():view==='firewall'?firewall():view==='diensten'?services():overview()}</div>`;
   if(focus){const i=$('#q');i.focus();i.setSelectionRange(pos,pos);}
 }
-$('#view').addEventListener('click',ev=>{const t=ev.target.closest('[data-act],[data-f],tr.r,th[data-k]');if(!t)return;
+$('#view').addEventListener('click',ev=>{const t=ev.target.closest('[data-act],[data-f],tr.r,th[data-k],[data-rule],[data-alias],[data-svc],[data-auto],[data-reload]');if(!t)return;
+  if(t.dataset.rule){toggleRule(t.dataset.rule,t.dataset.on==='1');return}
+  if(t.dataset.alias){toggleAlias(t.dataset.alias,t.dataset.on==='1');return}
+  if(t.dataset.svc){svc(t.dataset.svc,t.dataset.id);return}
+  if(t.dataset.auto){showAuto=!showAuto;render();return}
+  if(t.dataset.reload){if(t.dataset.reload==='fw'){FW=null}else{SV=null}render();return}
   if(t.dataset.act)act(t.dataset.act);else if(t.dataset.f){filter=t.dataset.f;render()}else if(t.dataset.mac){sel=t.dataset.mac;render()}
   else if(t.dataset.k){sortDir=sortKey===t.dataset.k?-sortDir:1;sortKey=t.dataset.k;render()}});
 $('#view').addEventListener('input',ev=>{if(ev.target.id==='q'){q=ev.target.value.toLowerCase();render()}});

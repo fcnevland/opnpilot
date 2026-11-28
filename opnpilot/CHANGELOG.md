@@ -11,3 +11,7 @@
 
 ## 0.2.1
 - Fix: confirmation dialog no longer shows on page load.
+
+## 0.3.0
+- New Firewall page: your own rules and aliases, switch them on/off (applied directly, with confirmation).
+- New Services page: status of all OPNsense services, start/stop/restart with confirmation.

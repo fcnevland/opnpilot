@@ -19,7 +19,7 @@ from mqtt_bridge import MQTTBridge
 from opnsense import OPNsense, OPNsenseError
 import theme
 
-VERSION = "0.2.1"
+VERSION = "0.3.0"
 DATA = Path("/data")
 STATIC = Path(__file__).parent / "static"
 # Supervisor ingress and other apps on the internal Home Assistant network.
