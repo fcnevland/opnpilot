@@ -8,3 +8,6 @@
 - New router panel design: attention bar (updates, reboot, reserved devices offline), live internet graph for the last hour, connections, device page with filters and details.
 - Optional "Install theme": an OPNpilot theme for all of Home Assistant (dark and light).
 - Device online/offline history (events) kept while the add-on runs.
+
+## 0.2.1
+- Fix: confirmation dialog no longer shows on page load.
